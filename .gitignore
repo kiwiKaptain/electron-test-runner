@@ -1,6 +1,5 @@
 node_modules/
 out/
-modules/
 bin/node.exe
 test-runtime/workspace
 test-runtime/playwright-browsers

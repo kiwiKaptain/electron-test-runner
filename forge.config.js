@@ -10,6 +10,7 @@ module.exports = {
         extraResource: [
             path.resolve(__dirname, "test-runtime"),
             path.resolve(__dirname, "bin/node.exe"),
+            path.resolve(__dirname, "modules")
         ],
         afterCopyExtraResources: [
             (buildPath, electronVersion, platform, arch, done) => {

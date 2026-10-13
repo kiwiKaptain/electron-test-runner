@@ -1,7 +1,7 @@
 {
   "name": "my-electron-app",
   "productName": "PlayWright Test Runner",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "PlayWright Test Runner",
   "main": "main.js",
   "scripts": {
@@ -23,12 +23,12 @@
     "@electron-forge/plugin-fuses": "^7.11.2",
     "@electron-forge/publisher-github": "^8.0.1",
     "@electron/fuses": "^1.8.0",
-    "electron": "^43.4.1",
-    "electron-builder": "^26.15.3"
+    "electron": "^43.4.1"
   },
   "dependencies": {
     "dotenv": "^18.0.5",
     "electron-squirrel-startup": "^1.0.1",
+    "tree-kill": "^1.2.2",
     "update-electron-app": "^3.3.0"
   }
 }

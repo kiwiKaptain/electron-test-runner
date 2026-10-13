@@ -1,7 +1,13 @@
-const { app, BrowserWindow, ipcMain, nativeTheme } = require("electron");
+const {
+    app,
+    BrowserWindow,
+    ipcMain,
+    nativeTheme,
+    autoUpdater,
+} = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const dotenv = require("dotenv");
 
 // 1. Core structural roots must be calculated first
@@ -10,6 +16,8 @@ const isPackaged = app.isPackaged;
 const testRuntimePath = isPackaged
     ? path.join(process.resourcesPath, "test-runtime")
     : path.join(__dirname, "test-runtime");
+
+const abortFilePath = path.join(testRuntimePath, "abort_signal.txt");
 
 const nodeExecutable = isPackaged
     ? path.join(process.resourcesPath, "node.exe")
@@ -43,6 +51,8 @@ const playwrightCli = path.join(
 );
 
 const runtimeWorkspacePath = path.join(testRuntimePath, "workspace");
+// const blobsReportPath = path.join(runtimeWorkspacePath, "blob-report");
+const blobsReportPath = path.join(runtimeWorkspacePath, "blob-report");
 const playwrightReportPath = path.join(
     runtimeWorkspacePath,
     "playwright-report",
@@ -56,8 +66,11 @@ const reporterPath = path.join(
     "electron-reporter.js",
 );
 
+const feedUrl = "http://localhost:8080";
+
 let mainWindow;
 let testProcess = null;
+let wasManuallyStopped = false;
 
 function createInputDialog() {
     const dialogWindow = new BrowserWindow({
@@ -90,7 +103,6 @@ ipcMain.on("submit-input-data", (event, data) => {
 function runGit(args, cwd = undefined) {
     console.log("=========================================");
     console.log("Electron Main Bootstrapped Environment:");
-    // console.log("Looking for .env file at:", );
     console.log("Loaded BASE_URL:", process.env.BASE_URL);
     console.log("=========================================");
 
@@ -196,40 +208,7 @@ async function initializeTestRepository() {
     return testProjectPath;
 }
 
-// async function getTestFiles() {
-//     const testsPath = path.join(testProjectPath);
-
-//     const files = [];
-
-//     async function scanDirectory(directory) {
-//         const entries = await fs.promises.readdir(directory, {
-//             withFileTypes: true,
-//         });
-
-//         for (const entry of entries) {
-//             const fullPath = path.join(directory, entry.name);
-
-//             if (entry.isDirectory()) {
-//                 await scanDirectory(fullPath);
-//                 continue;
-//             }
-
-//             if (
-//                 entry.name.endsWith(".spec.ts") ||
-//                 entry.name.endsWith(".test.ts")
-//             ) {
-//                 files.push(path.relative(testProjectPath, fullPath));
-//             }
-//         }
-//     }
-
-//     await scanDirectory(testsPath);
-
-//     return files;
-// }
-
 async function getTestFiles() {
-    // Scan directly out of the checked out git directory
     const testsPath = testProjectPath;
     const files = [];
 
@@ -374,65 +353,19 @@ function parsePlaywrightList(stdout) {
         });
     }
 
-    return Array.from(groups.values());
+    // return Array.from(groups.values());
+
+    const resultMatrix = Array.from(groups.values());
+
+    resultMatrix.sort((groupA, groupB) => {
+        return groupA.title.localeCompare(groupB.title, undefined, {
+            numeric: true,
+            sensitivity: "base",
+        });
+    });
+
+    return resultMatrix;
 }
-
-// function parsePlaywrightList(stdout) {
-//     const lines = stdout.split(/\r?\n/);
-//     const groups = new Map();
-
-//     for (const line of lines) {
-//         const trimmed = line.trim();
-
-//         if (!trimmed) continue;
-//         if (trimmed.startsWith("Listing tests:")) continue;
-//         if (trimmed.startsWith("Total:")) continue;
-
-//         const parts = trimmed.split("›").map((part) => part.trim());
-
-//         if (parts.length < 3) {
-//             continue;
-//         }
-
-//         const location = parts[1];
-//         const locationMatch = location.match(/^(.*):(\d+):(\d+)$/);
-
-//         if (!locationMatch) {
-//             console.warn("Could not parse Playwright test location:", location);
-
-//             continue;
-//         }
-
-//         const file = locationMatch[1];
-//         const lineNumber = Number(locationMatch[2]);
-//         const column = Number(locationMatch[3]);
-//         const testTitle = parts[parts.length - 1];
-//         const suites = parts.slice(1, -1);
-//         const groupTitle = suites.length > 0 ? suites.join(" › ") : "Ungrouped";
-
-//         if (!groups.has(groupTitle)) {
-//             groups.set(groupTitle, {
-//                 title: groupTitle,
-//                 tests: [],
-//             });
-//         }
-
-//         groups.get(groupTitle).tests.push({
-//             id: `${file}:${lineNumber}:${column}`,
-//             testCaseId: `${String(
-//                 groups.get(groupTitle).tests.length + 1,
-//             ).padStart(3, "0")}`,
-//             title: testTitle,
-//             file,
-//             line: lineNumber,
-//             column,
-//             location,
-//             suites,
-//         });
-//     }
-
-//     return Array.from(groups.values());
-// }
 
 ipcMain.handle("tests:list", async (event, websiteFolder) => {
     return new Promise((resolve) => {
@@ -549,6 +482,10 @@ ipcMain.handle(
     "playwright:run",
     async (event, selectedTests, userInputUrl, credentials) => {
         return new Promise((resolve) => {
+            if (fs.existsSync(abortFilePath)) {
+                fs.unlinkSync(abortFilePath); // Remove old signal
+            }
+
             if (testProcess) {
                 resolve({
                     success: false,
@@ -576,40 +513,74 @@ ipcMain.handle(
 
             const configPath = path.join(
                 runtimeWorkspacePath,
+                // testRuntimePath,
                 "playwright.config.ts",
             );
 
+            const runnerPath = path.join(
+                testRuntimePath,
+                "playwright-runner.js",
+            );
+
             const args = [
-                playwrightCli,
+                runnerPath,
+                playwrightCli, // wrapper reads this as argv[2]
                 "test",
                 ...normalizedTests,
                 "--config",
-                // runtimeConfigPath,
                 configPath,
                 "--workers=1",
                 "--reporter",
-                `${reporterPath},html`,
+                `${reporterPath},blob,html`,
             ];
 
-            console.log("Starting Playwright:");
-            console.log(process.execPath, args);
-
             testProcess = spawn(nodeExecutable, args, {
-                // cwd: testRuntimePath,
-                // cwd: testProjectPath,
                 cwd: runtimeWorkspacePath,
-
                 env: {
                     ...process.env,
                     PLAYWRIGHT_BROWSERS_PATH: browsersPath,
-                    // PLAYWRIGHT_CHROMIUM_CHANNEL: "chrome"
+                    PLAYWRIGHT_HTML_OPEN: "never", // important: otherwise the html reporter can block waiting after failures
                     BASE_URL: userInputUrl,
                     TEST_USERNAME: credentials.username,
                     TEST_PASSWORD: credentials.password,
                 },
-
-                stdio: ["ignore", "pipe", "pipe"],
+                stdio: ["ignore", "pipe", "pipe", "ipc"], // 4th entry = IPC channel
             });
+
+            // const args = [
+            //     playwrightCli,
+            //     "test",
+            //     ...normalizedTests,
+            //     "--config",
+            //     // runtimeConfigPath,
+            //     configPath,
+            //     "--workers=1",
+            //     "--reporter",
+            //     `${reporterPath},blob,html`,
+            // ];
+
+            // console.log("Starting Playwright:");
+            // console.log(process.execPath, args);
+
+            // testProcess = spawn(nodeExecutable, args, {
+            //     // cwd: testRuntimePath,
+            //     // cwd: testProjectPath,
+            //     cwd: runtimeWorkspacePath,
+
+            //     env: {
+            //         ...process.env,
+            //         PLAYWRIGHT_BROWSERS_PATH: browsersPath,
+            //         // PLAYWRIGHT_CHROMIUM_CHANNEL: "chrome"
+            //         BASE_URL: userInputUrl,
+            //         TEST_USERNAME: credentials.username,
+            //         TEST_PASSWORD: credentials.password,
+            //     },
+
+            //     stdio: ["pipe", "pipe", "pipe"],
+            // });
+
+            console.log("Spawned PID:", testProcess.pid);
+            console.log("Spawned executable:", nodeExecutable);
 
             let reporterBuffer = "";
 
@@ -657,51 +628,171 @@ ipcMain.handle(
                 });
             });
 
-            // testProcess.on("close", (code) => {
+            // testProcess.on("close", async (code) => {
             //     console.log("Playwright finished:", code);
 
+            //     // 1. Identify if it was an intentional stop via our global flag
+            //     const isInterrupted = wasManuallyStopped;
+            //     wasManuallyStopped = false; // Reset the flag for subsequent runs
+
+            //     // 2. RECOVER THE REPORT DIRECTLY
+            //     if (isInterrupted) {
+            //         console.log(
+            //             "Rebuilding HTML dashboard index for the force-killed run...",
+            //         );
+
+            //         const mergeResult = spawnSync(
+            //             "npx.cmd",
+
+            //             [
+            //                 "playwright",
+            //                 "merge-reports",
+            //                 "--reporter",
+            //                 `html`,
+            //                 blobsReportPath,
+            //             ],
+            //             {
+            //                 shell: true, // 💡 SECURE: Removes the security vulnerability warning cleanly
+            //                 cwd: runtimeWorkspacePath, // Anchor execution directly inside your active workspace
+            //                 env: {
+            //                     ...process.env,
+            //                     PLAYWRIGHT_HTML_OUTPUT_DIR:
+            //                         playwrightReportPath, // 💡 Forces layout output destination
+            //                 },
+            //             },
+            //         );
+
+            //         if (mergeResult.status === 0) {
+            //             console.log(
+            //                 "✅ Report merging successfully completed!",
+            //             );
+            //         } else {
+            //             console.error(
+            //                 "❌ Report merging failed with exit code:",
+            //                 mergeResult.status,
+            //             );
+            //             // 💡 PRINT THE ACTUAL PLAYWRIGHT ERROR:
+            //             if (mergeResult.stdout) {
+            //                 console.error(
+            //                     "Playwright stdout:",
+            //                     mergeResult.stdout.toString(),
+            //                 );
+            //             }
+            //             if (mergeResult.stderr) {
+            //                 console.error(
+            //                     "Playwright error details (stderr):",
+            //                     mergeResult.stderr.toString(),
+            //                 );
+            //             }
+            //         }
+
+            //         // 3. STREAM THE MISSING EVENT DATA TO YOUR EVENT LISTENER
+            //         // This ensures case "run-finished" executes inside electronBridge.onPlaywrightEvent
+            //         if (mainWindow && !mainWindow.isDestroyed()) {
+            //             mainWindow.webContents.send("playwright:event", {
+            //                 type: "run-finished",
+            //                 status: "interrupted", // Tell the UI it was canceled
+            //                 duration: 0,
+            //             });
+            //         }
+            //     } else {
+            //         console.error(
+            //             `Missing target blob-report directory at: ${blobsReportPath}`,
+            //         );
+            //     }
+
+            //     // 4. Build your final payload that resolves the core promise lifecycle
+            //     const resultPayload = {
+            //         code: code,
+            //         interrupted: isInterrupted,
+            //         reportAvailable: true,
+            //     };
+
             //     if (mainWindow && !mainWindow.isDestroyed()) {
-            //         mainWindow.webContents.send("playwright:finished", code);
+            //         mainWindow.webContents.send(
+            //             "playwright:finished",
+            //             resultPayload,
+            //         );
             //     }
 
             //     testProcess = null;
 
             //     resolve({
-            //         success: code === 0,
+            //         success: code === 0 || isInterrupted,
+            //         interrupted: isInterrupted,
             //         exitCode: code,
+            //         message: isInterrupted
+            //             ? "Execution Stopped: Canceled by user."
+            //             : "Failed to run tests",
             //     });
             // });
 
             testProcess.on("close", (code) => {
-                console.log("Playwright finished:", code);
+                const isInterrupted = wasManuallyStopped;
+                wasManuallyStopped = false;
 
-                // 1. Check if the process was manually interrupted (code is null)
-                const isInterrupted = code === null;
-
-                // 2. Build the result payload containing the interruption status
-                const resultPayload = {
-                    code: code,
-                    interrupted: isInterrupted,
-                };
-
-                // 3. Send the updated payload to the UI
-                if (mainWindow && !mainWindow.isDestroyed()) {
-                    mainWindow.webContents.send(
-                        "playwright:finished",
-                        resultPayload,
+                if (isInterrupted) {
+                    const htmlIndex = path.join(
+                        playwrightReportPath,
+                        "index.html",
                     );
+
+                    // Fallback only: rebuild from blobs if the HTML report wasn't produced
+                    if (
+                        !fs.existsSync(htmlIndex) &&
+                        fs.existsSync(blobsReportPath)
+                    ) {
+                        const merge = spawnSync(
+                            nodeExecutable,
+                            [
+                                playwrightCli,
+                                "merge-reports",
+                                "--reporter",
+                                "html",
+                                blobsReportPath,
+                            ],
+                            {
+                                cwd: runtimeWorkspacePath,
+                                env: {
+                                    ...process.env,
+                                    PLAYWRIGHT_HTML_OUTPUT_DIR:
+                                        playwrightReportPath,
+                                    PLAYWRIGHT_HTML_OPEN: "never",
+                                },
+                            },
+                        );
+                        if (merge.status !== 0)
+                            console.error(
+                                "merge-reports failed:",
+                                merge.stderr?.toString(),
+                            );
+                    }
+
+                    mainWindow?.webContents.send("playwright:event", {
+                        type: "run-finished",
+                        status: "interrupted",
+                        duration: 0,
+                    });
                 }
 
-                testProcess = null;
+                mainWindow?.webContents.send("playwright:finished", {
+                    code,
+                    interrupted: isInterrupted,
+                    reportAvailable: fs.existsSync(
+                        path.join(playwrightReportPath, "index.html"),
+                    ),
+                });
 
-                // 4. Resolve the promise with explicit status flags
+                testProcess = null;
                 resolve({
-                    success: code === 0,
+                    success: code === 0 || isInterrupted,
                     interrupted: isInterrupted,
                     exitCode: code,
                     message: isInterrupted
                         ? "Execution Stopped: Canceled by user."
-                        : "Failed to run tests",
+                        : code === 0
+                          ? "Tests passed"
+                          : "Tests finished with failures",
                 });
             });
 
@@ -722,26 +813,227 @@ ipcMain.handle(
             console.log("Config Path:", runtimeConfigPath);
             console.log("Args:", args);
             console.log("userInputUrl:", userInputUrl);
+            console.log("Abort:", abortFilePath);
+            console.log("PlaywrightRunner:", runnerPath);
             console.log("======================================");
         });
     },
 );
 
+// ipcMain.handle("playwright:stop", async () => {
+//     if (!testProcess) {
+//         console.log("No active Playwright process found to stop.");
+//         return;
+//     }
+
+//     console.log(
+//         "Initiating graceful execution interrupt for Playwright PID:",
+//         testProcess.pid,
+//     );
+//     wasManuallyStopped = true;
+
+//     if (process.platform === "win32") {
+//         try {
+//             // Sends a native Ctrl+C break character down the active input pipe
+//             testProcess.stdin.write("\x03");
+//             console.log(
+//                 "Sent Ctrl+C interrupt command successfully via stdin.",
+//             );
+//         } catch (err) {
+//             console.error(
+//                 "Failed to write to stdin stream, falling back:",
+//                 err,
+//             );
+//             // Fallback if stdin was closed or disconnected unexpectedly
+//             if (typeof kill === "function") {
+//                 kill(testProcess.pid, "SIGINT");
+//             }
+//         }
+//     } else {
+//         try {
+//             // macOS/Linux handles group signals natively without corrupting the report
+//             process.kill(-testProcess.pid, "SIGINT");
+//         } catch (err) {
+//             console.error("Error sending SIGINT to POSIX process group:", err);
+//         }
+//     }
+// });
+
+// ipcMain.handle("playwright:stop", async () => {
+//     if (!testProcess) {
+//         return {
+//             success: false,
+//             message: "No tests are running",
+//         };
+//     }
+
+//     console.log("Stopping Playwright...");
+//     testProcess.kill();
+//     testProcess = null;
+
+//     return {
+//         success: true,
+//     };
+// });
+
+// ipcMain.handle("playwright:stop", async () => {
+//     // const proc = testProcess;
+
+//     // if (!proc || proc.exitCode !== null) {
+//     //     return {
+//     //         success: false,
+//     //         message: "No running Playwright process",
+//     //     };
+//     // }
+
+//     // console.log("[Stop] Playwright PID:", proc.pid);
+//     // wasManuallyStopped = true;
+
+//     // return new Promise((resolve) => {
+//     //     const killer = spawn(
+//     //         "taskkill",
+//     //         ["/PID", String(proc.pid), "/T", "/F"],
+//     //         { windowsHide: true },
+//     //     );
+
+//     //     let output = "";
+//     //     let errorOutput = "";
+
+//     //     killer.stdout.on("data", (data) => {
+//     //         output += data.toString();
+//     //     });
+
+//     //     killer.stderr.on("data", (data) => {
+//     //         errorOutput += data.toString();
+//     //     });
+
+//     //     killer.on("error", (error) => {
+//     //         console.error("[Stop] Failed to run taskkill:", error);
+
+//     //         resolve({
+//     //             success: false,
+//     //             message: error.message,
+//     //         });
+//     //     });
+
+//     //     killer.on("close", (code) => {
+//     //         console.log("[Stop] taskkill exit code:", code);
+//     //         console.log("[Stop] stdout:", output);
+//     //         console.log("[Stop] stderr:", errorOutput);
+
+//     //         resolve({
+//     //             success: code === 0,
+//     //             message:
+//     //                 code === 0
+//     //                     ? "Playwright process tree terminated"
+//     //                     : errorOutput ||
+//     //                       output ||
+//     //                       `taskkill exited with code ${code}`,
+//     //         });
+//     //     });
+//     // });
+
+//     if (!testProcess) {
+//         console.log("No active Playwright process found to stop.");
+//         return;
+//     }
+
+//     console.log(
+//         "Initiating graceful shutdown for Playwright PID:",
+//         testProcess.pid,
+//     );
+//     wasManuallyStopped = true; // Keeps your UI status tracking intact
+
+//     if (process.platform === "win32") {
+//         fs.writeFileSync(abortFilePath, "STOP");
+//         // 💡 OPTION A: Close the input stream.
+//         // For many Node runtime spawns, this signals the child process to finish up and exit.
+//         testProcess.stdin.write("q\n");
+
+//         // 💡 OPTION B: Send a native Windows graceful close signal via PowerShell
+//         // This targets the process cleanly without tearing down the memory instantly.
+//         // const graceFullKill = spawnSync("powershell", [
+//         //     "-Command",
+//         //     `(Get-Process -Id ${testProcess.pid}).CloseMainWindow()`,
+//         // ]);
+
+//         // if (graceFullKill.status === 0) {
+//         //     console.log("✅ Report merging successfully completed!");
+//         // } else {
+//         //     console.error(
+//         //         "❌ Report merging failed with exit code:",
+//         //         graceFullKill.status,
+//         //     );
+//         //     // 💡 PRINT THE ACTUAL PLAYWRIGHT ERROR:
+//         //     if (graceFullKill.stdout) {
+//         //         console.error(
+//         //             "Playwright stdout:",
+//         //             graceFullKill.stdout.toString(),
+//         //         );
+//         //     }
+//         //     if (graceFullKill.stderr) {
+//         //         console.error(
+//         //             "Playwright error details (stderr):",
+//         //             mergeResult.stderr.toString(),
+//         //         );
+//         //     }
+//         // }
+
+//         // Fallback: If it's still alive after 3 seconds of trying to close gracefully, force kill it
+//         // setTimeout(() => {
+//         //     if (testProcess) {
+//         //         console.warn(
+//         //             "Playwright didn't respond to graceful shutdown. Force killing...",
+//         //         );
+//         //         spawnSync("taskkill", ["/PID", testProcess.pid, "/T", "/F"]);
+//         //     }
+//         // }, 3000);
+//     } else {
+//         // POSIX systems (Mac/Linux) naturally support standard signal events
+//         testProcess.kill("SIGINT");
+//     }
+// });
+
+// ipcMain.handle("playwright:stop", async () => {
+//     if (!testProcess) {
+//         console.log("No active Playwright process found to stop.");
+//         return;
+//     }
+
+//     console.log(
+//         "Initiating graceful shutdown for Playwright PID:",
+//         testProcess.pid,
+//     );
+//     wasManuallyStopped = true;
+
+//     // tree-kill safely passes SIGINT down the entire process tree, even on Windows
+//     kill(testProcess.pid, "SIGINT", (err) => {
+//         if (err) console.error("Error stopping Playwright:", err);
+//     });
+// });
+
 ipcMain.handle("playwright:stop", async () => {
-    if (!testProcess) {
-        return {
-            success: false,
-            message: "No tests are running",
-        };
+    if (!testProcess) return;
+
+    wasManuallyStopped = true;
+
+    const proc = testProcess;
+    try {
+        proc.send("graceful-stop"); // send ONCE; a second SIGINT makes Playwright force-exit
+    } catch (err) {
+        console.error("IPC send failed:", err);
     }
 
-    console.log("Stopping Playwright...");
-    testProcess.kill();
-    testProcess = null;
-
-    return {
-        success: true,
-    };
+    // Safety net if the graceful shutdown hangs
+    setTimeout(() => {
+        if (testProcess === proc) {
+            if (process.platform === "win32") {
+                spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"]);
+            } else {
+                proc.kill("SIGKILL");
+            }
+        }
+    }, 30000);
 });
 
 ipcMain.handle("open-playwright-report", async () => {
@@ -767,6 +1059,8 @@ ipcMain.handle("open-playwright-report", async () => {
     await reportWindow.loadFile(indexPath);
 
     return true;
+    // exec(`npx playwright show-report "${playwrightReportPath}"`);
+    // return true;
 });
 
 app.whenReady().then(async () => {
@@ -776,6 +1070,31 @@ app.whenReady().then(async () => {
 
         // Only create the window after repo is ready
         createWindow();
+
+        if (app.isPackaged) {
+            // Point the updater engine to the public Electron endpoint using your repository paths
+            const repoOwner = "kiwiKaptain";
+            const repoName = "electron-test-runner";
+            const feedUrl = `https://electronjs.org${repoOwner}/${repoName}/${process.platform}-${process.arch}/${app.getVersion()}`;
+
+            autoUpdater.setFeedURL({ url: feedUrl });
+
+            // Safe 15-second delay on boot to allow the app to finish setting up window assets
+            setTimeout(() => {
+                console.log(
+                    "[Updater] Querying GitHub Releases for production updates...",
+                );
+                autoUpdater.checkForUpdates();
+            }, 15000);
+
+            // Keep polling the endpoint in the background every 30 minutes
+            setInterval(
+                () => {
+                    autoUpdater.checkForUpdates();
+                },
+                30 * 60 * 1000,
+            );
+        }
     } catch (error) {
         console.error("Failed to initialize test repository:", error);
 
@@ -793,6 +1112,54 @@ app.whenReady().then(async () => {
             createWindow();
         }
     });
+});
+
+if (app.isPackaged) {
+    autoUpdater.setFeedURL({ url: feedUrl });
+
+    // Trigger a check immediately 5 seconds after startup
+    setTimeout(() => {
+        autoUpdater.checkForUpdates();
+    }, 5000);
+}
+
+autoUpdater.on("checking-for-update", () => {
+    console.log("[Updater] Checking for update...");
+});
+
+autoUpdater.on("update-available", () => {
+    console.log(
+        "[Updater] An update was discovered! Downloading package in background...",
+    );
+});
+
+autoUpdater.on("update-not-available", () => {
+    console.log("[Updater] Current client binary is fully up to date.");
+});
+
+autoUpdater.on("update-downloaded", (event, releaseNotes, releaseName) => {
+    console.log(
+        "[Updater] Download finalized. Preparing deployment verification prompt.",
+    );
+
+    dialog
+        .showMessageBox({
+            type: "info",
+            buttons: ["Restart Now", "Later"],
+            title: "Application Update Available",
+            message: "A new version has been successfully downloaded!",
+            detail: "Click Restart to close the workspace and apply the new engine version immediately.",
+        })
+        .then((result) => {
+            // If the user clicks the "Restart Now" index path
+            if (result.response === 0) {
+                autoUpdater.quitAndInstall();
+            }
+        });
+});
+
+autoUpdater.on("error", (err) => {
+    console.error("[Updater] Execution anomaly identified:", err.message);
 });
 
 app.on("window-all-closed", () => {

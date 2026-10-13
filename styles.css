@@ -1,3 +1,7 @@
+:root {
+    --color-bg-main: #f3f4f6;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -72,14 +76,24 @@ body {
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .btn:hover {
-    background: #f5f7f8;
+    /* background: #f5f7f8; */
+    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08);
 }
 
+.btn:disabled {
+    cursor: not-allowed;
+    background: #f3f4f6;
+    color: #9ca3af;
+    border-color: #e5e7eb;
+}
 
-
+.btn:disabled:hover {
+    background: #f3f4f6;
+}
 
 .btn-icon {
     width: 14px;
@@ -88,14 +102,8 @@ body {
     color: #a83f3f !important;
 }
 
-.stop-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-}
-
-
+.stop-button,
+.report-button,
 .settings-button {
     display: inline-flex;
     align-items: center;
@@ -115,10 +123,61 @@ body {
     padding: 0;
 }
 
-#eyeIcon, #passwordIcon {
+#reportIcon {
+    content: url(assets/report.svg);
     width: 20px;
     height: 20px;
     opacity: 0.6;
+}
+
+#passwordIcon {
+    content: url(assets/eye-show.svg);
+    width: 20px;
+    height: 20px;
+    opacity: 0.6;
+}
+
+[data-visible="true"] #passwordIcon {
+    content: url("assets/eye-off.svg");
+}
+
+#selectIcon {
+    content: url(assets/select-all-filled.svg);
+    width: 20px;
+    height: 20px;
+    opacity: 0.6;
+}
+
+[data-visible="true"] #selectIcon {
+    content: url("assets/clear-all.svg");
+}
+
+#runIcon {
+    content: url(assets/run-filled.svg);
+    width: 20px;
+    height: 20px;
+    opacity: 0.6;
+}
+
+#stopIcon {
+    content: url(assets/stop.svg);
+    width: 16px;
+    height: 16px;
+    opacity: 0.6;
+}
+
+#settingsIcon {
+    content: url(assets/settings.svg);
+    width: 16px;
+    height: 16px;
+    opacity: 0.8;
+}
+
+#searchIcon {
+    content: url(assets/search.svg);
+    width: 16px;
+    height: 16px;
+    opacity: 0.5;
 }
 
 main {
@@ -195,47 +254,63 @@ main {
 }
 
 #test-search {
-    flex: 1;
+    width: 100%;
     height: 100%;
-    padding: 0 8px 0 0;
+    padding: 0 115px 0 0;
+    font-size: 14px;
+    color: #1f2937;
+    background: transparent;
     border: none;
     outline: none;
-    background: transparent;
-    color: #111827;
-    font-size: 14px;
 }
 
 #test-search::placeholder {
     color: #9ca3af;
 }
 
-.clear-search {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    margin-right: 5px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
-    color: #6b7280;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
+.search-input-wrapper:has(#test-search:disabled) {
+    pointer-events: none;
+    background: #f3f4f6;
 }
 
-.clear-search:hover {
-    background: #f3f4f6;
-    color: #111827;
+.clear-search-cross {
+    position: absolute;
+    right: 100px;
+    font-size: 20px;
+    font-weight: 300;
+    color: #9ca3af;
+    cursor: pointer;
+    user-select: none;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease;
+}
+
+.clear-search-cross:hover {
+    color: #4b5563;
+}
+
+#test-search:placeholder-shown ~ .clear-search-cross {
+    display: none;
 }
 
 .search-result-count {
-    color: #6b7280;
+    position: absolute;
+    right: 12px;
     font-size: 12px;
     font-weight: 500;
+    color: #3574ff;
+    background: #dee9ff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    pointer-events: none;
     white-space: nowrap;
+}
+
+.search-result-count:empty {
+    display: none !important;
 }
 
 #tests-container {
@@ -371,10 +446,6 @@ main {
     color: #6b7280;
 }
 
-/* .status-not-run .status-dot {
-    background: #9ca3af;
-} */
-
 .status-not-run .status-badge {
     background: #f3f4f6;
 }
@@ -384,11 +455,6 @@ main {
 .status-running {
     color: #4483ff;
 }
-
-/* .status-running .status-dot {
-    background: #2563eb;
-    animation: pulse 1s infinite;
-} */
 
 .status-running .status-badge {
     background: #c8daff;
@@ -401,10 +467,6 @@ main {
     color: #16a34a;
 }
 
-/* .status-passed .status-dot {
-    background: #16a34a;
-} */
-
 .status-passed .status-badge {
     background: #c8ffdc;
 }
@@ -415,10 +477,6 @@ main {
     color: #dc2626;
 }
 
-/* .status-failed .status-dot {
-    background: #dc2626;
-} */
-
 .status-failed .status-badge {
     background: #ffbcbc;
 }
@@ -428,10 +486,6 @@ main {
 .status-stopped {
     color: #cb6d00;
 }
-
-/* .status-stopped .status-dot {
-    background: #d97706;
-} */
 
 .status-stopped .status-badge {
     background: #fde4c7;
@@ -445,12 +499,6 @@ main {
     text-align: center;
     color: #6b7280;
 }
-
-/* .dialog-box {
-    padding: 20px;
-    border-radius: 8px;
-    border: 1px solid #ccc;
-} */
 
 /* 1. Target the custom dialog container class */
 .dialog-box {
@@ -480,6 +528,18 @@ main {
     margin-bottom: 20px;
     color: #111827;
     font-size: 18px;
+}
+
+.fields-group {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0; /* Prevents long inputs/text from breaking the flexbox/grid layout */
+}
+
+.fields-group:disabled .input-wrapper {
+    pointer-events: none; /* Prevents interactions with elements inside the wrapper */
+    background: #f3f4f6;
 }
 
 /* 2. Standard Layout Groupings */
@@ -563,23 +623,13 @@ main {
     color: #9ca3af;
 }
 
-/* 4. Action Utility Buttons */
+/* Action Utility Buttons */
 .dialog-actions {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     margin-top: 24px;
 }
-
-/* .btn {
-    height: 36px;
-    padding: 0 16px;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s ease;
-} */
 
 .btn-secondary {
     background: #f3f4f6;
@@ -601,13 +651,11 @@ main {
     background: #1d4ed8;
 }
 
-/* 1. Establish positioning context for any element with a tooltip */
 [data-tooltip] {
     position: relative;
     cursor: pointer;
 }
 
-/* 2. Create the hidden Tooltip Box */
 [data-tooltip]::after {
     content: attr(data-tooltip); /* Grabs the text dynamically from HTML */
     position: absolute;
@@ -637,17 +685,9 @@ main {
         transform 0.15s ease;
 }
 
-/* 3. Reveal and animate the tooltip on Hover */
 [data-tooltip]:hover::after {
     opacity: 1;
-    transform: translateX(-50%) scale(1); /* Smooth spring up animation scaling to full size */
-}
-
-/* OPTIONAL: Adjust Tooltip Position for Dialog Action Footer Buttons */
-/* Puts the tooltip BELOW the dialog buttons instead of above, so it doesn't clip outside the dialog bounds */
-.settings-button [data-tooltip]::after {
-    bottom: auto;
-    top: calc(100% + 8px);
+    transform: translateX(-50%) scale(1);
 }
 
 @keyframes pulse {

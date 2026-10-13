@@ -102,10 +102,13 @@ dotenv.config({
 });
 
 export default defineConfig({
-    timeout: 90000,
     testDir: "./tests",
     testMatch: "**/*.spec.ts",
-
+    reporter: [
+        ["./reporters/electron-reporter.js"],
+        ["html", { open: "never" }],
+    ],
+    workers: 1,
     use: {
         browserName: "chromium",
         headless: false,
@@ -113,6 +116,11 @@ export default defineConfig({
         screenshot: "on",
         video: "on",
         trace: "on-first-retry",
+        // Click, fill, hover, etc.
+        actionTimeout: 60 * 1000, // 30 seconds
+
+        // Page loads and navigation
+        navigationTimeout: 60 * 1000, // 60 seconds
     },
 
     projects: [
@@ -129,5 +137,12 @@ export default defineConfig({
             // },
         },
     ],
-    reporter: [["list"], ["html", { open: "never" }]],
+    // Maximum time for each test
+    // Entire test timeout
+    timeout: 4 * 60 * 1000, // 4 minutes
+
+    // Assertion timeout
+    expect: {
+        timeout: 20 * 1000, // 20 seconds
+    },
 });

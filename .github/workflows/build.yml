@@ -54,7 +54,7 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Authenticated write token
                   PLAYWRIGHT_BROWSERS_PATH: ./test-runtime/playwright-browsers
-              run: npm run package
+              run: npm run publish
 
             # Step 6: Compress the loose folder into a clean portable zip archive using PowerShell
             - name: Compress Loose Directory into Portable Zip
