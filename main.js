@@ -262,6 +262,9 @@ ipcMain.handle("tests:list", async (_event, websiteFolder) => {
     return testRunner.listTests(websiteFolder);
 });
 
+const EXCEL_FILE_PATH =
+    // "../workspace/tests/metrix-hub/assets/write_metrixhub_test_suite.xlsx";
+    testRunner.excelFilePath;
 // Read Excel File
 ipcMain.handle("excel:read-sheet", async (event, sheetName) => {
     try {
@@ -286,9 +289,9 @@ ipcMain.handle("excel:read-sheet", async (event, sheetName) => {
         // const filePath = result.filePaths[0];
         // const filePath =
         //     "C:/Users/Admin/Downloads/metrixhub-test-runner/test-data/metrixhub_test_suite.xlsx";
-        const filePath =
-            "C:/Users/Admin/Downloads/write_metrixhub_test_suite.xlsx";
-        const excelData = readExcel(filePath, sheetName);
+        // const filePath =
+        //     "C:/Users/Admin/Downloads/write_metrixhub_test_suite.xlsx";
+        const excelData = readExcel(EXCEL_FILE_PATH, sheetName);
 
         return {
             success: true,
@@ -303,10 +306,6 @@ ipcMain.handle("excel:read-sheet", async (event, sheetName) => {
         };
     }
 });
-
-const EXCEL_FILE_PATH =
-    // "../workspace/tests/metrix-hub/assets/write_metrixhub_test_suite.xlsx";
-    testRunner.excelFilePath;
 
 ipcMain.handle("excel:write-sheet", async (event, { sheetName, rows }) => {
     try {
