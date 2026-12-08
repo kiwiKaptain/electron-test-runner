@@ -20,7 +20,7 @@
                 <span id="test-count">Loading...</span>
             </div>
 
-            <div class="search-input-wrapper">
+            <!-- <div class="search-input-wrapper">
                 <span class="search-icon"><img id="searchIcon" /></span>
 
                 <input
@@ -40,9 +40,12 @@
                     id="search-result-count"
                     class="search-result-count"
                 ></span>
-            </div>
+            </div> -->
 
             <div class="toolbar">
+                <!-- <button id="load-excel-btn" class="add-parameter-btn">
+                    Load Excel Parameters
+                </button> -->
                 <button
                     id="toggleAll"
                     class="btn select-button"
@@ -81,14 +84,355 @@
             </div>
         </header>
 
-        <main>
-            <div class="section-header">
-                <h2>Test Cases</h2>
+        <main class="main-layout">
+            <section class="test-case-section">
+                <div class="test-case-card">
+                    <div class="section-header">
+                        <div class="section-status">
+                            <!-- <h2>Test Cases</h2> -->
+                            <div id="run-status">Ready</div>
+                        </div>
+                        <div class="section-search">
+                            <div class="search-input-wrapper">
+                                <span class="search-icon"
+                                    ><img id="searchIcon"
+                                /></span>
 
-                <div id="run-status">Ready</div>
-            </div>
+                                <input
+                                    type="text"
+                                    id="test-search"
+                                    placeholder="Search tests"
+                                    autocomplete="off"
+                                />
+                                <span
+                                    id="clear-search"
+                                    class="clear-search-cross"
+                                    title="Clear search"
+                                >
+                                    ×
+                                </span>
+                                <span
+                                    id="search-result-count"
+                                    class="search-result-count"
+                                ></span>
+                            </div>
+                            <button
+                                class="expand-button"
+                                id="expandBtn"
+                                data-tooltip="Collapse All"
+                            >
+                                <div class="expand-all">
+                                    <span class="chevron top"></span>
+                                    <span class="chevron bottom"></span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
 
-            <div id="tests-container">Loading tests...</div>
+                    <div class="test-case-card-content">
+                        <div id="tests-container">Loading tests...</div>
+                    </div>
+
+                    <div class="resizer" id="sidebar-resizer"></div>
+                </div>
+            </section>
+
+            <section class="workspace">
+                <div class="workspace-card">
+                    <!-- Workspace Tabs -->
+                    <div class="workspace-tabs">
+                        <button
+                            class="workspace-tab active"
+                            data-tab="parameters"
+                            type="button"
+                        >
+                            <span class="tab-icon">⚙</span>
+                            Test Case Parameters
+                        </button>
+
+                        <button
+                            class="workspace-tab"
+                            data-tab="execution"
+                            type="button"
+                        >
+                            <span class="tab-icon">▤</span>
+                            Test Execution
+                        </button>
+                    </div>
+
+                    <!-- Tab Content -->
+                    <div class="workspace-tab-content">
+                        <!-- TEST CASE PARAMETERS TAB -->
+                        <div class="tab-panel active" id="parameters-panel">
+                            <!-- <div class="workspace-header">
+                                <div>
+                                    <h2>Test Case Parameters</h2>
+                                    <p>
+                                        View and manage input parameters for
+                                        test cases.
+                                    </p>
+                                </div>
+                            </div> -->
+
+                            <div
+                                class="selected-test-info"
+                                id="selected-test-info"
+                            >
+                                <div>
+                                    <span class="info-label" id="info-label"
+                                        >Selected Test Case</span
+                                    >
+                                    <strong id="selected-test-name">
+                                        No test case selected
+                                    </strong>
+                                </div>
+                                <div
+                                    class="test-status status-not-run"
+                                    id="selected-test-status"
+                                >
+                                    <span class="status-badge">
+                                        <span
+                                            class="status-text"
+                                            id="status-text"
+                                            >Not Run</span
+                                        >
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- <div
+                                id="selected-test-error-toggle-slot"
+                            ></div>
+                            <div
+                                id="selected-test-error-drawer"
+                                class="test-error-drawer"
+                                style="display: none; margin-top: 12px"
+                            ></div> -->
+
+                            <div class="parameters-toolbar">
+                                <div>
+                                    <h3>Parameters</h3>
+                                    <p>
+                                        Configure values used during test
+                                        execution.
+                                    </p>
+                                </div>
+
+                                <span
+                                    class="parameter-count"
+                                    id="parameter-count"
+                                >
+                                    0 Parameters
+                                </span>
+                            </div>
+
+                            <div class="swagger-editor">
+                                <div class="editor-toolbar">
+                                    <span>Test Payload (JSON)</span>
+                                    <div class="toolbar-actions">
+                                        <span class="select-wrapper">
+                                            <select
+                                                id="driver-type-select"
+                                                aria-label="Driver Type"
+                                            >
+                                                <option
+                                                    value=""
+                                                    disabled
+                                                    selected
+                                                >
+                                                    Driver Type
+                                                </option>
+                                                <option value="IEC61850">
+                                                    IEC61850
+                                                </option>
+                                                <option value="MODBUS">
+                                                    MODBUS
+                                                </option>
+                                                <option value="MSSQL">
+                                                    MSSQL
+                                                </option>
+                                                <option value="MYSQL">
+                                                    MYSQL
+                                                </option>
+                                                <option value="OPC_UA">
+                                                    OPC_UA
+                                                </option>
+                                                <option value="POSTGRES">
+                                                    POSTGRES
+                                                </option>
+                                            </select>
+                                        </span>
+
+                                        <button
+                                            id="format-json-btn"
+                                            type="button"
+                                        >
+                                            Format JSON
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <textarea
+                                    id="json-textarea"
+                                    rows="2"
+                                    spellcheck="false"
+                                ></textarea>
+
+                                <div id="json-error" class="error-banner"></div>
+
+                                <!-- <button id="save-and-run-btn" type="button">
+                                    Save to Excel & Run Test
+                                </button> -->
+
+                                <!-- <button
+                                    type="button"
+                                    class="save-parameters-btn"
+                                    id="save-parameters"
+                                >
+                                    Save Parameters
+                                </button> -->
+                            </div>
+
+                            <!-- <div class="parameters-table-wrapper">
+                                <table class="parameters-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Parameter Name</th>
+                                            <th>Value</th>
+                                            <th>Description</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody
+                                        id="parameters-container"
+                                        class="parameters-container"
+                                    >
+                                        <tr class="parameters-empty">
+                                            <td colspan="4">
+                                                No parameters available. Select
+                                                a test case to view its
+                                                parameters.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div> -->
+
+                            <div class="parameters-footer">
+                                <span>
+                                    Changes will be used for the selected test
+                                    case.
+                                </span>
+
+                                <button
+                                    type="button"
+                                    class="save-parameters-btn"
+                                    id="save-parameters"
+                                >
+                                    Save Parameters
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- TEST EXECUTION TAB -->
+                        <div class="tab-panel" id="execution-panel">
+                            <div class="workspace-header">
+                                <div>
+                                    <h2>Test Execution</h2>
+                                    <p>
+                                        Monitor and manage your test execution
+                                        results.
+                                    </p>
+                                </div>
+
+                                <span
+                                    class="execution-badge"
+                                    id="execution-status"
+                                >
+                                    <span class="status-dot"></span>
+                                    Ready
+                                </span>
+                            </div>
+
+                            <div class="workspace-stats">
+                                <div class="stat-item">
+                                    <span class="stat-label">Total Tests</span>
+                                    <strong id="total-tests">0</strong>
+                                </div>
+
+                                <div class="stat-item">
+                                    <span class="stat-label">Passed</span>
+                                    <strong
+                                        class="passed-text"
+                                        id="passed-tests"
+                                        >0</strong
+                                    >
+                                </div>
+
+                                <div class="stat-item">
+                                    <span class="stat-label">Failed</span>
+                                    <strong
+                                        class="failed-text"
+                                        id="failed-tests"
+                                        >0</strong
+                                    >
+                                </div>
+
+                                <div class="stat-item">
+                                    <span class="stat-label">Skipped</span>
+                                    <strong
+                                        class="skipped-text"
+                                        id="skipped-tests"
+                                        >0</strong
+                                    >
+                                </div>
+                            </div>
+
+                            <div class="execution-section">
+                                <div class="section-title-row">
+                                    <h3>Execution Progress</h3>
+                                    <span id="execution-progress-text">
+                                        0% completed
+                                    </span>
+                                </div>
+
+                                <div class="progress-track">
+                                    <div
+                                        class="progress-fill"
+                                        id="execution-progress"
+                                    ></div>
+                                </div>
+                            </div>
+
+                            <div class="workspace-results">
+                                <div class="results-header">
+                                    <h3>Execution Logs</h3>
+                                    <span id="log-count">0 entries</span>
+                                </div>
+
+                                <div class="execution-logs" id="execution-logs">
+                                    <div class="empty-state">
+                                        <div class="empty-state-icon">⌁</div>
+                                        <h3>No execution logs yet</h3>
+                                        <p>
+                                            Select test cases from the sidebar
+                                            and click Run to start execution.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="workspace-footer">
+                                <span>Playwright Test Runner</span>
+                                <span id="execution-duration"
+                                    >Duration: --</span
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
 
         <dialog id="inputModal" class="dialog-box">
@@ -123,7 +467,7 @@
                                 <img
                                     id="passwordIcon"
                                     class="passwordIcon"
-                                    src="assets/eye-show.svg"
+                                    src="assets/icons/eye-show.svg"
                                     alt="Toggle Password View"
                                 />
                             </button>
@@ -132,11 +476,51 @@
 
                     <!-- URL -->
                     <div class="form-group">
-                        <label for="baseUrlInput">URL</label>
+                        <label for="baseUrlInput">Website URL</label>
                         <div class="input-wrapper">
                             <input
                                 type="url"
                                 id="baseUrlInput"
+                                placeholder="https://example.com"
+                                required
+                            />
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="serverToggleGroup">
+                        <label for="sameServerToggle">
+                            <input
+                                type="checkbox"
+                                id="sameServerToggle"
+                                checked
+                            />
+                            <span
+                                >API is on the same server (use Website URL +
+                                Port)</span
+                            >
+                        </label>
+                    </div>
+
+                    <!-- API Port (Shown only when toggle is ON) -->
+                    <div class="form-group" id="apiPortGroup">
+                        <label for="apiPortInput">API Port</label>
+                        <div class="input-wrapper">
+                            <input
+                                type="number"
+                                id="apiPortInput"
+                                placeholder="e.g., 8080"
+                                min="1"
+                                max="65535"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="apiUrlGroup">
+                        <label for="apiUrlInput">API URL</label>
+                        <div class="input-wrapper">
+                            <input
+                                type="url"
+                                id="apiUrlInput"
                                 placeholder="https://example.com"
                                 required
                             />

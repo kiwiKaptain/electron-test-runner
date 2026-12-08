@@ -6,14 +6,24 @@ const fs = require("node:fs");
 module.exports = {
     packagerConfig: {
         asar: true,
-        ignore: [/test-runtime\/workspace/, /^\/bin($|\/)/],
+        // Exclude test runtime, dev tools, and unneeded assets from app.asar
+        // (test-runtime is packaged externally via extraResource)
+        ignore: [
+            /^\/test-runtime($|\/)/,
+            /^\/bin($|\/)/,
+            /^\/\.git($|\/)/,
+            /^\/\.github($|\/)/,
+            /^\/\.vscode($|\/)/,
+            /^\/image.*\.png$/,
+            /\.md$/,
+        ],
         extraResource: [
             path.resolve(__dirname, "test-runtime"),
             path.resolve(__dirname, "bin/node.exe"),
-            path.resolve(__dirname, "modules")
         ],
         afterCopyExtraResources: [
             (buildPath, electronVersion, platform, arch, done) => {
+                // Ensure transient test artifacts/workspaces are not bundled in release
                 const targetWorkspace = path.join(
                     buildPath,
                     "resources",
@@ -67,8 +77,7 @@ module.exports = {
             name: "@electron-forge/plugin-auto-unpack-natives",
             config: {},
         },
-        // Fuses are used to enable/disable various Electron functionality
-        // at package time, before code signing the application
+        // Electron Fuses configure hardened runtime security flags at package time
         new FusesPlugin({
             version: FuseVersion.V1,
             [FuseV1Options.RunAsNode]: false,

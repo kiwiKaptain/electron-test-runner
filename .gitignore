@@ -1,5 +1,31 @@
+# Dependencies
 node_modules/
+test-runtime/node_modules/
+
+# Build & packaging outputs
 out/
+dist/
+
+# Bundled binaries
 bin/node.exe
-test-runtime/workspace
-test-runtime/playwright-browsers
+
+# Environment configuration
+.env
+*.env
+test-runtime/.env
+test-runtime/workspace/.env
+
+# Test runtime workspaces & outputs
+test-runtime/workspace/
+test-runtime/playwright-browsers/
+test-results/
+playwright-report/
+blob-report/
+
+# Logs
+*.log
+npm-debug.log*
+
+# System & OS files
+.DS_Store
+Thumbs.db

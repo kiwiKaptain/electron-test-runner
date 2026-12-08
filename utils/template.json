@@ -1,0 +1,29 @@
+{
+    "nodeName": "",
+    "basicInfo": {
+        "variableName": "",
+        "groupName": ""
+    },
+    "config": {
+        "driverName": "modbus",
+        "instanceName": "",
+        "connectionName": "",
+        "objectType": "",
+        "address": "",
+        "priority": "",
+        "writable": "",
+        "dataType": ""
+    },
+    "scaling": {
+        "inputMin": "",
+        "inputMax": "",
+        "outputMin": "",
+        "outputMax": "",
+        "decimalPoints": ""
+    },
+    "historian": {
+        "type": "",
+        "time": ""
+    },
+    "description": "Updated sensor description"
+}
