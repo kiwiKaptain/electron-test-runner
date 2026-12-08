@@ -1042,8 +1042,7 @@ export const ui = {
     },
 
     renderTestParameters(testData) {
-        // console.log(testData);
-
+        console.log(testData);
         const testId = String(testData.Test_ID).trim();
         const headerEl = document.getElementById("selected-test-info");
 
@@ -1407,6 +1406,8 @@ export const ui = {
 
         this.renderTestParameters(matchedTest);
     },
+
+
     /**
      * Creates an individual HTML test component card and appends it to its parent container.
      * @param {PlaywrightTest} test

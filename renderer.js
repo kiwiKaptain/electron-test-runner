@@ -144,8 +144,8 @@ if (form) {
 ui.initSidebarResizer();
 ui.initEventListeners();
 ui.syncApiUrl();
-ui.loadExcelParameters();
 ui.setRunningState(false);
 ui.initializeDefaultCredentials();
 ui.bridgeListeners();
 ui.loadTests();
+ui.loadExcelParameters();
