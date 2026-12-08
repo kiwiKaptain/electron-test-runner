@@ -338,7 +338,77 @@ export const ui = {
         return selectedWebsiteFolder;
     },
 
-    initConfigModal() {},
+    initSidebarResizer() {
+        const resizer = document.getElementById("sidebar-resizer");
+        const sidebar = document.querySelector(".test-case-section");
+
+        if (!resizer || !sidebar) return;
+
+        // 1. Restore previously saved width if available
+        const savedWidth = localStorage.getItem("sidebarWidth");
+        if (savedWidth) {
+            sidebar.style.width = `${savedWidth}px`;
+        }
+
+        let isResizing = false;
+        let startX = 0;
+        let startWidth = 0;
+
+        // 2. Start dragging when mouse button is pressed on the resizer
+        resizer.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            isResizing = true;
+            startX = e.clientX;
+            startWidth = sidebar.getBoundingClientRect().width;
+
+            resizer.classList.add("resizing");
+            document.body.style.cursor = "ew-resize";
+            document.body.style.userSelect = "none";
+        });
+
+        // 3. Update width as the mouse moves anywhere in the window
+        document.addEventListener("mousemove", (e) => {
+            if (!isResizing) return;
+
+            const deltaX = e.clientX - startX;
+            const minWidth = 260;
+            const maxWidth = window.innerWidth * 0.7;
+            const newWidth = Math.min(
+                Math.max(startWidth + deltaX, minWidth),
+                maxWidth,
+            );
+
+            sidebar.style.width = `${newWidth}px`;
+        });
+
+        // 4. Stop dragging when mouse button is released and save width
+        document.addEventListener("mouseup", () => {
+            if (!isResizing) return;
+
+            isResizing = false;
+            resizer.classList.remove("resizing");
+            document.body.style.cursor = "";
+            document.body.style.userSelect = "";
+
+            localStorage.setItem(
+                "sidebarWidth",
+                Math.round(sidebar.getBoundingClientRect().width),
+            );
+        });
+
+        // 5. Double-click the divider to reset back to default 380px
+        resizer.addEventListener("dblclick", () => {
+            sidebar.style.width = "380px";
+            localStorage.setItem("sidebarWidth", "380");
+        });
+    },
+
+    // Run immediately if DOM is already loaded, otherwise wait for DOMContentLoaded
+    // if (document.readyState === "loading") {
+    //     document.addEventListener("DOMContentLoaded", initSidebarResizer);
+    // } else {
+    //     initSidebarResizer();
+    // }
 
     syncApiUrl() {
         const isSameServer = sameServerToggle.checked;
@@ -594,92 +664,92 @@ export const ui = {
         const existingDrawer = testElement.querySelector(".test-error-drawer");
 
         // ONLY if the test has failed: render the "View Error" button and drawer
-        if (convertedStatus === "failed") {
-            const parsed = formatErrorPayload(error);
+        // if (convertedStatus === "failed") {
+        //     const parsed = formatErrorPayload(error);
 
-            // 1. Create or update error drawer (kept closed until user clicks)
-            let errorDrawer = existingDrawer;
-            if (!errorDrawer) {
-                errorDrawer = document.createElement("div");
-                errorDrawer.className = "test-error-drawer";
-                testElement.appendChild(errorDrawer);
-            }
+        //     // 1. Create or update error drawer (kept closed until user clicks)
+        //     let errorDrawer = existingDrawer;
+        //     if (!errorDrawer) {
+        //         errorDrawer = document.createElement("div");
+        //         errorDrawer.className = "test-error-drawer";
+        //         testElement.appendChild(errorDrawer);
+        //     }
 
-            errorDrawer.style.display = "none";
-            errorDrawer.innerHTML = `
-                <div class="test-error-card">
-                    <div class="test-error-card-top">
-                        <span class="test-error-title"><span class="error-dot">●</span> Assertion Failure</span>
-                        <button type="button" class="test-error-copy" title="Copy full error">Copy</button>
-                    </div>
-                    <div class="test-error-body">
-                        <pre class="test-error-headline"><code>${escapeHtml(parsed.headline)}</code></pre>
-                        ${
-                            parsed.stack
-                                ? `
-                        <details class="test-error-stack-wrapper">
-                            <summary class="test-error-stack-summary">Call Stack</summary>
-                            <pre class="test-error-stack"><code>${escapeHtml(parsed.stack)}</code></pre>
-                        </details>
-                        `
-                                : ""
-                        }
-                    </div>
-                </div>
-            `;
+        //     errorDrawer.style.display = "none";
+        //     errorDrawer.innerHTML = `
+        //         <div class="test-error-card">
+        //             <div class="test-error-card-top">
+        //                 <span class="test-error-title"><span class="error-dot">●</span> Assertion Failure</span>
+        //                 <button type="button" class="test-error-copy" title="Copy full error">Copy</button>
+        //             </div>
+        //             <div class="test-error-body">
+        //                 <pre class="test-error-headline"><code>${escapeHtml(parsed.headline)}</code></pre>
+        //                 ${
+        //                     parsed.stack
+        //                         ? `
+        //                 <details class="test-error-stack-wrapper">
+        //                     <summary class="test-error-stack-summary">Call Stack</summary>
+        //                     <pre class="test-error-stack"><code>${escapeHtml(parsed.stack)}</code></pre>
+        //                 </details>
+        //                 `
+        //                         : ""
+        //                 }
+        //             </div>
+        //         </div>
+        //     `;
 
-            const copyBtn = errorDrawer.querySelector(".test-error-copy");
-            if (copyBtn) {
-                copyBtn.addEventListener("click", (e) => {
-                    e.stopPropagation();
-                    navigator.clipboard.writeText(parsed.full).then(() => {
-                        copyBtn.textContent = "Copied!";
-                        setTimeout(() => {
-                            copyBtn.textContent = "Copy";
-                        }, 2000);
-                    });
-                });
-            }
+        //     const copyBtn = errorDrawer.querySelector(".test-error-copy");
+        //     if (copyBtn) {
+        //         copyBtn.addEventListener("click", (e) => {
+        //             e.stopPropagation();
+        //             navigator.clipboard.writeText(parsed.full).then(() => {
+        //                 copyBtn.textContent = "Copied!";
+        //                 setTimeout(() => {
+        //                     copyBtn.textContent = "Copy";
+        //                 }, 2000);
+        //             });
+        //         });
+        //     }
 
-            // 2. Create or update toggle button on the test row
-            let toggleBtn = existingToggle;
-            if (!toggleBtn && testMain) {
-                toggleBtn = document.createElement("button");
-                toggleBtn.type = "button";
-                toggleBtn.className = "test-error-toggle";
-                toggleBtn.title = "Click to view error details";
-                testMain.appendChild(toggleBtn);
-            }
+        //     // 2. Create or update toggle button on the test row
+        //     let toggleBtn = existingToggle;
+        //     if (!toggleBtn && testMain) {
+        //         toggleBtn = document.createElement("button");
+        //         toggleBtn.type = "button";
+        //         toggleBtn.className = "test-error-toggle";
+        //         toggleBtn.title = "Click to view error details";
+        //         testMain.appendChild(toggleBtn);
+        //     }
 
-            if (toggleBtn) {
-                toggleBtn.className = "test-error-toggle";
-                toggleBtn.innerHTML = `
-                    <span class="error-toggle-icon">▶</span>
-                    <span class="error-toggle-label">View Error</span>
-                `;
+        //     if (toggleBtn) {
+        //         toggleBtn.className = "test-error-toggle";
+        //         toggleBtn.innerHTML = `
+        //             <span class="error-toggle-icon">▶</span>
+        //             <span class="error-toggle-label">View Error</span>
+        //         `;
 
-                toggleBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    const isVisible = errorDrawer.style.display !== "none";
-                    errorDrawer.style.display = isVisible ? "none" : "block";
+        //         toggleBtn.onclick = (e) => {
+        //             e.stopPropagation();
+        //             const isVisible = errorDrawer.style.display !== "none";
+        //             errorDrawer.style.display = isVisible ? "none" : "block";
 
-                    const icon = toggleBtn.querySelector(".error-toggle-icon");
-                    const label = toggleBtn.querySelector(
-                        ".error-toggle-label",
-                    );
-                    if (icon) icon.classList.toggle("collapsed", isVisible);
-                    if (label)
-                        label.textContent = isVisible
-                            ? "View Error"
-                            : "Hide Error";
-                    toggleBtn.classList.toggle("active", !isVisible);
-                };
-            }
-        } else {
-            // For running, passed, skipped, or not-run: completely remove toggle button and drawer
-            existingToggle?.remove();
-            existingDrawer?.remove();
-        }
+        //             const icon = toggleBtn.querySelector(".error-toggle-icon");
+        //             const label = toggleBtn.querySelector(
+        //                 ".error-toggle-label",
+        //             );
+        //             if (icon) icon.classList.toggle("collapsed", isVisible);
+        //             if (label)
+        //                 label.textContent = isVisible
+        //                     ? "View Error"
+        //                     : "Hide Error";
+        //             toggleBtn.classList.toggle("active", !isVisible);
+        //         };
+        //     }
+        // } else {
+        //     // For running, passed, skipped, or not-run: completely remove toggle button and drawer
+        //     existingToggle?.remove();
+        //     existingDrawer?.remove();
+        // }
     },
 
     async loadExcelParameters() {
@@ -972,8 +1042,11 @@ export const ui = {
     },
 
     renderTestParameters(testData) {
+        // console.log(testData);
+
         const testId = String(testData.Test_ID).trim();
         const headerEl = document.getElementById("selected-test-info");
+
         if (headerEl) headerEl.dataset.activeTestId = testId;
 
         elements.selectedTestID.textContent = `${testData.Test_ID}`;
@@ -1092,19 +1165,6 @@ export const ui = {
         };
 
         if (elements.driverSelect) {
-            // elements.driverSelect.onchange = (e) => {
-            //     const template = getDriverTemplate(e.target.value);
-
-            //     if (template) {
-            //         elements.jsonTextArea.value = JSON.stringify(
-            //             template,
-            //             null,
-            //             2,
-            //         );
-            //         validateJson();
-            //     }
-            // };
-
             elements.driverSelect.onchange = async (e) => {
                 const selectedDriver = e.target.value;
                 if (!selectedDriver) return;
@@ -1116,13 +1176,13 @@ export const ui = {
                     const templateType = testData.Test_ID.includes("VAR")
                         ? "variables"
                         : "connection";
-                    console.log(templateType);
+                    // console.log(templateType);
 
                     const template = await electronBridge.getDriverTemplate(
                         selectedDriver,
                         templateType,
                     );
-                    console.log(template);
+                    // console.log(template);
 
                     elements.jsonTextArea.value = JSON.stringify(
                         template,
@@ -1257,24 +1317,83 @@ export const ui = {
         }
     },
 
-    loadParametersForTest(testCaseId) {
+    // loadParametersForTest(testCaseId) {
+    //     const matchedTest = excelRows.find(
+    //         (row) => String(row.Test_ID).trim() === String(testCaseId).trim(),
+    //     );
+
+    //     if (!matchedTest) {
+    //         console.warn(`No Excel data found for TestCaseID: ${testCaseId}`);
+    //         // elements.testStatus.style.display = "none";
+    //         elements.selectedTestID.textContent = "Selected Test Case";
+    //         elements.selectedTestName.textContent =
+    //             "No matching test case found";
+    //         elements.selectedTestStatus.style.display = "none";
+
+    //         // elements.parametersContainer.innerHTML = `
+    //         //     <tr class="parameters-empty">
+    //         //         <td colspan="4">No parameters found for this test case.</td>
+    //         //     </tr>
+    //         // `;
+
+    //         elements.parametersCount.textContent = "0 Parameters";
+    //         elements.jsonTextArea.value =
+    //             "No parameters found for this test case.";
+    //         elements.jsonError.textContent =
+    //             "No parameters found for this test case.";
+    //         elements.jsonError.style.display = "none";
+
+    //         return;
+    //     }
+
+    //     this.renderTestParameters(matchedTest);
+    //     // this.createParameterForm(excelColumns, matchedTest);
+    // },
+
+    loadParametersForTest(testCaseId, fallbackTestInfo = null) {
+        const cleanId = String(testCaseId || "").trim();
         const matchedTest = excelRows.find(
-            (row) => String(row.Test_ID).trim() === String(testCaseId).trim(),
+            (row) => String(row.Test_ID).trim() === cleanId,
         );
 
         if (!matchedTest) {
-            console.warn(`No Excel data found for TestCaseID: ${testCaseId}`);
-            // elements.testStatus.style.display = "none";
-            elements.selectedTestID.textContent = "Selected Test Case";
-            elements.selectedTestName.textContent =
-                "No matching test case found";
-            elements.selectedTestStatus.style.display = "none";
+            console.warn(`No Excel data found for TestCaseID: ${cleanId}`);
 
-            // elements.parametersContainer.innerHTML = `
-            //     <tr class="parameters-empty">
-            //         <td colspan="4">No parameters found for this test case.</td>
-            //     </tr>
-            // `;
+            // 1. Set activeTestId on header so live run updates stay synced
+            const headerEl = document.getElementById("selected-test-info");
+            if (headerEl) headerEl.dataset.activeTestId = cleanId;
+
+            // 2. Look up the test in window.discoveredTests using `testCaseId` ("002")
+            let discoveredTest = fallbackTestInfo;
+            if (!discoveredTest && Array.isArray(window.discoveredTests)) {
+                for (const group of window.discoveredTests) {
+                    const found = (group.tests || []).find(
+                        (t) => String(t.testCaseId || "").trim() === cleanId,
+                    );
+                    if (found) {
+                        discoveredTest = found;
+                        break;
+                    }
+                }
+            }
+
+            // 3. Populate ID & Title
+            elements.selectedTestID.textContent =
+                cleanId || "Selected Test Case";
+            elements.selectedTestName.textContent =
+                discoveredTest?.title || "No matching test case found";
+
+            // 4. Use your existing syncSelectedTestHeader() so status text & badge styling match 100%
+            const matchingTestEl = Array.from(
+                document.querySelectorAll(".test"),
+            ).find((el) => el.textContent.includes(cleanId));
+            this.syncSelectedTestHeader(matchingTestEl);
+
+            // 5. Disable/reset driver dropdown & parameter editor
+            if (elements.driverSelect) {
+                elements.driverSelect.disabled = true;
+                elements.driverSelect.value = "";
+            }
 
             elements.parametersCount.textContent = "0 Parameters";
             elements.jsonTextArea.value =
@@ -1287,9 +1406,7 @@ export const ui = {
         }
 
         this.renderTestParameters(matchedTest);
-        // this.createParameterForm(excelColumns, matchedTest);
     },
-
     /**
      * Creates an individual HTML test component card and appends it to its parent container.
      * @param {PlaywrightTest} test
@@ -1315,13 +1432,13 @@ export const ui = {
                 <div class="test-info">
                     <span class="test-title" title="${escapeHtml(test.title)}">${escapeHtml(test.title)}</span>
                 </div>
-                <div class="test-status status-not-run">
-                    <span class="status-badge">
-                        <span class="status-text">Not Run</span>
-                    </span>
-                </div>
             </div>
         `;
+        // <div class="test-status status-not-run">
+        //     <span class="status-badge">
+        //         <span class="status-text">Not Run</span>
+        //     </span>
+        // </div>;
 
         container.appendChild(div);
 
@@ -1342,7 +1459,7 @@ export const ui = {
             if (event.target.checked) {
                 const testCaseId = test.title.split(":")[0].trim();
 
-                this.loadParametersForTest(testCaseId);
+                this.loadParametersForTest(testCaseId, test);
             } else {
                 this.resetParametersView();
             }
@@ -1590,8 +1707,8 @@ export const ui = {
                     await this.loadTests(this.getSelectedFolder());
                     this.handleSearchReset();
 
-                    console.log(config);
-                    console.log("API configuration updated!");
+                    // console.log(config);
+                    // console.log("API configuration updated!");
                 } catch (err) {
                     console.error("Failed to save API configuration:", err);
                 }

@@ -1122,7 +1122,7 @@ main {
     }
 }
 
-.main-layout {
+/* .main-layout {
     display: grid;
     grid-template-columns: 30% 70%;
     height: calc(100vh - 65px);
@@ -1130,6 +1130,11 @@ main {
 }
 
 .test-case-section {
+    position: relative;
+    width: 380px;
+    min-width: 260px;
+    max-width: 70vw;
+    flex-shrink: 0;
     grid-column: 1;
     min-width: 0;
     min-height: 0;
@@ -1142,6 +1147,62 @@ main {
 }
 
 .test-case-card {
+    position: relative;
+    height: 100%;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 10px;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.test-case-card-content {
+    overflow: auto;
+    padding: 0 4px;
+}
+
+.section-header {
+    flex-direction: column;
+    flex-shrink: 0;
+    background: #ffffff;
+}
+
+.section-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding-bottom: 10px;
+}
+
+.section-search {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+} */
+
+.main-layout {
+    display: flex;
+    height: calc(100vh - 65px);
+    overflow: hidden;
+}
+
+.test-case-section {
+    position: relative;
+    width: 30%;
+    min-width: 260px;
+    max-width: 70vw;
+    flex-shrink: 0;
+    min-height: 0;
+}
+
+.test-case-card {
+    position: relative;
+    height: 100%;
     background: #ffffff;
     border: 1px solid #e5e7eb;
     border-radius: 12px;
@@ -1178,11 +1239,29 @@ main {
     gap: 4px;
 }
 
+#sidebar-resizer {
+    position: absolute;
+    top: 12;
+    right: -3px;
+    width: 4px;
+    height: calc(100% - 24px);
+    border-radius: 2px;
+    cursor: ew-resize;
+    z-index: 20;
+    transition: background-color 0.15s ease;
+}
+
+#sidebar-resizer:hover,
+#sidebar-resizer.resizing {
+    background-color: rgba(59, 130, 246, 0.45);
+}
+
 /* ================================
    WORKSPACE
 ================================ */
 
 .workspace {
+    flex: 1;
     min-width: 0;
     min-height: 0;
     height: 100%;
@@ -1559,6 +1638,7 @@ main {
     border: 1px solid #eef0f3;
     border-radius: 9px;
     flex-shrink: 0;
+    gap: 5px;
 }
 
 .selected-test-info div {

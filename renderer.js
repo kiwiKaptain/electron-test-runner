@@ -141,6 +141,7 @@ if (form) {
 // });
 
 // Bootstrap application state & event listeners
+ui.initSidebarResizer();
 ui.initEventListeners();
 ui.syncApiUrl();
 ui.loadExcelParameters();
